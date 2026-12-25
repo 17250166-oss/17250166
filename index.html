@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GERMANY 360° | Munich Marienplatz</title>
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+<style>
+html,body{margin:0;overflow:hidden;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.hud{position:fixed;z-index:10;color:#fff;background:rgba(28,38,42,.82);padding:12px 16px;border-radius:8px;font-size:12px;line-height:1.7}
+#title{top:calc(14px + env(safe-area-inset-top,0px));left:16px;letter-spacing:2px;font-size:16px}
+#title small{display:block;font-size:11px;letter-spacing:1px;margin-top:4px}
+#guide{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:16px}
+</style>
+</head>
+<body>
+<div id="title" class="hud">GERMANY 360°<small>MUNICH MARIENPLATZ</small></div>
+<div id="guide" class="hud"><b>操作</b><br>W A S D: 移動<br>マウス / ドラッグ: 見回す</div>
+
+<a-scene fog="type:linear;color:#dbe7ef;near:45;far:140" renderer="antialias:true" xr-mode-ui="enabled:false">
+  <a-entity light="type:hemisphere;color:#d4e6ff;groundColor:#8c8068;intensity:.85"></a-entity>
+  <a-entity light="type:directional;color:#fff0d4;intensity:1.5;castShadow:true;shadowMapWidth:2048;shadowMapHeight:2048;shadowCameraLeft:-45;shadowCameraRight:45;shadowCameraTop:45;shadowCameraBottom:-45;shadowCameraFar:120;shadowBias:-0.0006" position="-28 40 24"></a-entity>
+  <a-entity id="player" position="0 0 13"><a-camera position="0 1.6 0" look-controls wasd-controls="acceleration:20"></a-camera></a-entity>
+</a-scene>
+
+<script>
+const S = document.querySelector('a-scene');
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const pick = a => a[Math.floor(rnd() * a.length)];
+function E(tag, attrs, parent) {
+  const e = document.createElement(tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || S).appendChild(e); return e;
+}
+function cv(w, h, f) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  f(c.getContext('2d'), w, h); return c.toDataURL('image/jpeg', .9);
+}
+function grain(g, w, h, n, a) {
+  for (let i = 0; i < n; i++) {
+    const v = rnd() > .5 ? 255 : 0;
+    g.fillStyle = `rgba(${v},${v},${v},${a * rnd()})`;
+    g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+}
+const mat = (src, o) => Object.assign({ shader: 'standard', roughness: .92, metalness: 0, src }, o || {});
+const solid = (color, o) => Object.assign({ shader: 'standard', color, roughness: .85, metalness: 0 }, o || {});
+const SH = 'cast:true;receive:true';
+
+// ---------- テクスチャ ----------
+const T = {};
+T.sky = cv(512, 512, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#3a74bd'); gr.addColorStop(.45, '#a9cbe6'); gr.addColorStop(.55, '#dbe7ef'); gr.addColorStop(1, '#dbe7ef');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 45; i++) {
+    const x = rnd() * w, y = 90 + rnd() * 130, r = 20 + rnd() * 50;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, 'rgba(255,255,255,.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.save(); g.translate(x, y); g.scale(2.2, .7); g.translate(-x, -y);
+    g.fillRect(x - r, y - r, r * 2, r * 2); g.restore();
+  }
+});
+T.cobble = cv(256, 256, (g, w, h) => {
+  g.fillStyle = '#5f5a52'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 10; r++) {
+    let x = (r % 2) * 13 - 13;
+    while (x < w) {
+      const sw = 18 + rnd() * 14, l = 120 + rnd() * 50;
+      g.fillStyle = `rgb(${l + 10},${l},${l - 16})`; g.fillRect(x + 1.5, r * 25.6 + 1.5, sw - 3, 22);
+      x += sw;
+    }
+  }
+  grain(g, w, h, 3000, .25);
+});
+T.roof = cv(128, 128, (g, w, h) => {
+  for (let r = 0; r < 12; r++) for (let c = 0; c < 12; c++) {
+    const l = 95 + rnd() * 35;
+    g.fillStyle = `rgb(${l + 55},${l - 30},${l - 48})`; g.fillRect(c * 10.7, r * 10.7, 10, 9.6);
+  }
+  grain(g, w, h, 600, .2);
+});
+T.brick = cv(256, 256, (g, w, h) => {
+  g.fillStyle = '#8a6a58'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 24; r++) for (let c = -1; c < 12; c++) {
+    const l = 120 + rnd() * 40;
+    g.fillStyle = `rgb(${l + 40},${l - 25},${l - 45})`; g.fillRect(c * 22 + (r % 2) * 11 + 1, r * 10.7 + 1, 20, 8.7);
+  }
+  grain(g, w, h, 2500, .18);
+});
+function houseTex(c, shut) {
+  return cv(256, 384, (g, w, h) => {
+    g.fillStyle = c; g.fillRect(0, 0, w, h); grain(g, w, h, 5000, .12);
+    for (let f = 0; f < 3; f++) for (let i = 0; i < 3; i++) {
+      const x = 34 + i * 72, y = 30 + f * 108;
+      if (f === 2 && i === 1) { g.fillStyle = '#4a3629'; g.fillRect(x - 4, y + 4, 42, 70); g.fillStyle = '#d9ccb0'; g.fillRect(x - 8, y, 50, 6); continue; }
+      g.fillStyle = shut; g.fillRect(x - 15, y, 12, 62); g.fillRect(x + 37, y, 12, 62);
+      g.fillStyle = '#26343f'; g.fillRect(x, y, 34, 62);
+      g.fillStyle = '#7e9bab'; g.fillRect(x + 2, y + 2, 30, 27); g.fillRect(x + 2, y + 33, 30, 27);
+      g.fillStyle = '#f3ecde'; g.fillRect(x + 16, y, 2, 62);
+      g.fillStyle = '#e8dec8'; g.fillRect(x - 4, y + 62, 42, 5);
+      if (f === 0) { g.fillStyle = '#b84a52'; g.fillRect(x - 2, y + 67, 38, 6); }
+    }
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, h - 10, w, 10);
+  });
+}
+function archWin(g, x, y, ww, hh) {
+  g.fillStyle = '#26333d'; g.beginPath(); g.moveTo(x, y + hh); g.lineTo(x, y + ww * .8);
+  g.quadraticCurveTo(x + ww * .05, y + ww * .25, x + ww / 2, y);
+  g.quadraticCurveTo(x + ww * .95, y + ww * .25, x + ww, y + ww * .8); g.lineTo(x + ww, y + hh); g.closePath(); g.fill();
+  g.strokeStyle = '#ece3cf'; g.lineWidth = 2.5; g.stroke();
+  g.beginPath(); g.moveTo(x + ww / 2, y + 4); g.lineTo(x + ww / 2, y + hh); g.stroke();
+}
+function tracWin(g, x, y, ww, hh) {
+  archWin(g, x, y, ww, hh);
+  g.strokeStyle = '#ece3cf'; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(x + ww / 2, y + ww * .55, ww * .16, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(x, y + hh * .55); g.lineTo(x + ww, y + hh * .55); g.stroke();
+}
+
+// --- 新市庁舎のテクスチャ ---
+T.rathaus = cv(1536, 576, (g, w, h) => {
+  g.fillStyle = '#c9bda6'; g.fillRect(0, 0, w, h); grain(g, w, h, 16000, .1);
+  for (let i = 0; i < 70; i++) { // 雨だれの汚れ
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, 'rgba(60,50,40,0)'); gr.addColorStop(.5, `rgba(60,50,40,${.05 + rnd() * .07})`); gr.addColorStop(1, 'rgba(60,50,40,0)');
+    g.fillStyle = gr; g.fillRect(rnd() * w, 0, 2 + rnd() * 5, h);
+  }
+  for (let x = 0; x < w; x += 192) { g.fillStyle = '#d9cdb5'; g.fillRect(x, 0, 14, h); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x + 14, 0, 4, h); }
+  for (let b = 0; b < 8; b++) for (let r = 0; r < 3; r++) [44, 112].forEach(dx => tracWin(g, b * 192 + dx, 28 + r * 112, 34, 80));
+  [124, 236, 348].forEach(y => {
+    g.fillStyle = '#e6dcc6'; g.fillRect(0, y, w, 6);
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, y + 6, w, 3);
+    g.fillStyle = '#cfc3ab'; for (let x = 0; x < w; x += 10) g.fillRect(x, y + 9, 5, 4);
+  });
+  for (let x = 24; x < w; x += 48) { // 彫像の壁龕
+    g.fillStyle = '#3a3029'; g.fillRect(x, 366, 22, 40);
+    g.fillStyle = '#b89b5c'; g.beginPath(); g.ellipse(x + 11, 388, 5, 14, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(x + 11, 372, 4, 0, 7); g.fill();
+  }
+  for (let b = 0; b < 8; b++) [20, 98].forEach(dx => archWin(g, b * 192 + dx, 424, 68, 112));
+  g.fillStyle = '#8a7d6b'; g.fillRect(0, 540, w, 36);
+});
+T.tower = cv(256, 1024, (g, w, h) => {
+  g.fillStyle = '#c3b69f'; g.fillRect(0, 0, w, h); grain(g, w, h, 8000, .12);
+  g.fillStyle = '#d9cdb5'; g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h);
+  g.fillStyle = '#efe6d2'; g.beginPath(); g.arc(128, 72, 50, 0, 7); g.fill();
+  g.strokeStyle = '#6b5b3e'; g.lineWidth = 5; g.stroke();
+  g.fillStyle = '#2f2a24'; g.fillRect(125, 36, 6, 40); g.fillRect(125, 70, 32, 6);
+  g.lineWidth = 3;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(128 + Math.cos(a) * 42, 72 + Math.sin(a) * 42); g.lineTo(128 + Math.cos(a) * 48, 72 + Math.sin(a) * 48); g.stroke(); }
+  [0, 1].forEach(i => archWin(g, 100, 150 + i * 90, 56, 70));
+  // 仕掛け時計(グロッケンシュピール)
+  g.fillStyle = '#d4a73a'; g.fillRect(34, 318, 188, 8);
+  g.fillStyle = '#3d3229'; g.beginPath(); g.moveTo(40, 600); g.lineTo(40, 380);
+  g.quadraticCurveTo(46, 334, 128, 322); g.quadraticCurveTo(210, 334, 216, 380); g.lineTo(216, 600); g.fill();
+  const pal = ['#b5413b', '#2f5d8a', '#e0c24a', '#3f7a52', '#f0e6d0', '#7a4a8a'];
+  [400, 500].forEach(y => {
+    for (let i = 0; i < 5; i++) {
+      const x = 62 + i * 33;
+      g.fillStyle = pal[(i + y / 100) % 6 | 0]; g.fillRect(x, y, 18, 42);
+      g.fillStyle = '#e8c4a2'; g.beginPath(); g.arc(x + 9, y - 8, 7, 0, 7); g.fill();
+    }
+    g.fillStyle = '#d4a73a'; g.fillRect(40, y + 52, 176, 5);
+  });
+  [650, 750].forEach(y => archWin(g, 100, y, 56, 70));
+  archWin(g, 84, 880, 88, 144);
+});
+T.belfry = cv(128, 256, (g, w, h) => {
+  g.fillStyle = '#bfb29a'; g.fillRect(0, 0, w, h); grain(g, w, h, 3000, .12);
+  g.fillStyle = '#d9cdb5'; g.fillRect(0, 0, 8, h); g.fillRect(w - 8, 0, 8, h);
+  archWin(g, 34, 40, 60, 150);
+  g.fillStyle = '#e6dcc6'; g.fillRect(0, 214, w, 6);
+});
+T.pav = cv(192, 512, (g, w, h) => {
+  g.fillStyle = '#c6baa2'; g.fillRect(0, 0, w, h); grain(g, w, h, 4000, .12);
+  g.fillStyle = '#d9cdb5'; g.fillRect(0, 0, 12, h); g.fillRect(w - 12, 0, 12, h);
+  g.fillStyle = '#26333d'; g.beginPath(); g.arc(96, 80, 34, 0, 7); g.fill();
+  g.strokeStyle = '#ece3cf'; g.lineWidth = 3; g.stroke();
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(96, 80); g.lineTo(96 + Math.cos(a) * 34, 80 + Math.sin(a) * 34); g.stroke(); }
+  [160, 270].forEach(y => archWin(g, 60, y, 72, 80));
+  archWin(g, 48, 400, 96, 112);
+});
+
+// --- フラウエン教会のテクスチャ ---
+T.fwin = cv(128, 384, (g, w, h) => {
+  g.fillStyle = '#cdbfa5'; g.fillRect(0, 0, w, h); grain(g, w, h, 2500, .12);
+  archWin(g, 22, 16, 84, 352);
+  g.strokeStyle = '#ece3cf'; g.lineWidth = 3;
+  [150, 250].forEach(y => { g.beginPath(); g.moveTo(22, y); g.lineTo(106, y); g.stroke(); });
+  g.beginPath(); g.arc(64, 96, 16, 0, 7); g.stroke();
+  g.fillStyle = '#e6dcc6'; g.fillRect(14, h - 14, 100, 10);
+});
+T.portal = cv(192, 320, (g, w, h) => {
+  g.fillStyle = '#cdbfa5'; g.fillRect(0, 0, w, h); grain(g, w, h, 3000, .12);
+  archWin(g, 8, 8, 176, 312); archWin(g, 26, 34, 140, 286); archWin(g, 44, 60, 104, 260);
+  g.fillStyle = '#4a3629'; g.fillRect(48, 190, 96, 130);
+  g.strokeStyle = '#2b1f17'; g.lineWidth = 2;
+  for (let x = 64; x < 144; x += 16) { g.beginPath(); g.moveTo(x, 190); g.lineTo(x, 320); g.stroke(); }
+  g.fillStyle = '#2f2a24'; g.fillRect(48, 215, 96, 6); g.fillRect(48, 275, 96, 6);
+});
+T.fbel = cv(128, 192, (g, w, h) => {
+  g.fillStyle = '#b5a68c'; g.fillRect(0, 0, w, h); grain(g, w, h, 2500, .12);
+  archWin(g, 34, 24, 60, 150);
+  g.strokeStyle = '#6b5b3e'; g.lineWidth = 2;
+  for (let y = 70; y < 170; y += 10) { g.beginPath(); g.moveTo(36, y); g.lineTo(92, y); g.stroke(); }
+});
+
+// ---------- 地面と空 ----------
+E('a-sky', { material: { shader: 'flat', src: T.sky, fog: false, side: 'back' } });
+E('a-plane', { rotation: '-90 0 0', width: 300, height: 300, material: mat(T.cobble, { repeat: '120 120' }), shadow: 'receive:true' });
+E('a-circle', { position: '0 .02 0', rotation: '-90 0 0', radius: 9, material: solid('#9b9487', { opacity: .35, transparent: true }) });
+
+// ---------- 切妻屋根 ----------
+function gable(parent, y, span, len, ridgeAlongX, color) {
+  const Rr = (span + .8) / Math.sqrt(3);
+  const wrap = E('a-entity', { position: `0 ${y} 0`, rotation: `0 ${ridgeAlongX ? 90 : 0} 0`, scale: '1 .72 1' }, parent);
+  E('a-entity', {
+    position: `0 ${Rr / 2} 0`, rotation: '-90 0 0', shadow: SH,
+    geometry: { primitive: 'cylinder', radius: Rr, height: len + .6, segmentsRadial: 3 },
+    material: color ? solid(color) : mat(T.roof, { repeat: '5 2' })
+  }, wrap);
+}
+
+// ---------- 新市庁舎 ----------
+const ra = E('a-entity', { position: '0 0 -22' });
+const gold = solid('#d4a73a', { metalness: .85, roughness: .3 });
+const copper = solid('#4f7a6a', { metalness: .3, roughness: .5 });
+const ston = solid('#c3b69f');
+E('a-box', { position: '0 7 0', width: 36, height: 14, depth: 7, material: mat(T.rathaus), shadow: SH }, ra);
+gable(ra, 14, 7, 36, true, '#566a62');
+// バルコニーと階段
+E('a-box', { position: '0 3.9 3.9', width: 36.4, height: .25, depth: 1.2, material: ston, shadow: SH }, ra);
+E('a-box', { position: '0 4.4 4.45', width: 36.4, height: .8, depth: .1, material: solid('#d9cdb5') }, ra);
+E('a-box', { position: '0 .15 4.4', width: 6, height: .3, depth: 1.6, material: ston, shadow: SH }, ra);
+// 中央の塔
+E('a-box', { position: '0 15 2.5', width: 7, height: 30, depth: 6, material: mat(T.tower), shadow: SH }, ra);
+E('a-cylinder', { position: '0 30.2 2.5', radius: 3.9, height: .4, 'segments-radial': 8, material: ston }, ra);
+E('a-cylinder', { position: '0 34.5 2.5', radius: 3.1, height: 9, 'segments-radial': 8, material: mat(T.belfry, { repeat: '8 1' }), shadow: SH }, ra);
+E('a-cone', { position: '0 47 2.5', 'radius-bottom': 3.4, 'radius-top': .05, height: 16, 'segments-radial': 8, material: copper, shadow: SH }, ra);
+E('a-sphere', { position: '0 55.2 2.5', radius: .4, material: gold }, ra);
+E('a-box', { position: '0 56.3 2.5', width: .1, height: 1.4, depth: .1, material: gold }, ra);
+E('a-box', { position: '0 56.6 2.5', width: .6, height: .1, depth: .1, material: gold }, ra);
+[-1, 1].forEach(sx => [0, 5].forEach(zz => {
+  E('a-box', { position: `${sx * 2.9} 32.5 ${zz}`, width: 1.2, height: 5, depth: 1.2, material: mat(T.belfry), shadow: SH }, ra);
+  E('a-cone', { position: `${sx * 2.9} 37.2 ${zz}`, 'radius-bottom': .95, 'radius-top': .04, height: 4.4, 'segments-radial': 6, material: copper, shadow: SH }, ra);
+}));
+// 両端の角塔
+[-1, 1].forEach(s => {
+  E('a-box', { position: `${s * 17.4} 11.5 2`, width: 3.2, height: 23, depth: 3.2, material: mat(T.belfry, { repeat: '1 3' }), shadow: SH }, ra);
+  E('a-cone', { position: `${s * 17.4} 28 2`, 'radius-bottom': 2.4, 'radius-top': .05, height: 10, 'segments-radial': 8, material: copper, shadow: SH }, ra);
+  E('a-sphere', { position: `${s * 17.4} 33.2 2`, radius: .3, material: gold }, ra);
+});
+// 左右の張り出し(破風つき)
+[-9, 9].forEach(s => {
+  const pv = E('a-entity', { position: `${s} 0 4.1` }, ra);
+  E('a-box', { position: '0 8.5 0', width: 5, height: 17, depth: 1.4, material: mat(T.pav), shadow: SH }, pv);
+  gable(pv, 17, 5, 1.4, false, '#4f7a6a');
+  E('a-sphere', { position: '0 20.9 0', radius: .25, material: gold }, pv);
+});
+// 屋根窓
+[-13.2, -5, 5, 13.2].forEach(x => {
+  E('a-box', { position: `${x} 15.9 2.3`, width: 1.6, height: 2.2, depth: 1.4, material: ston, shadow: SH }, ra);
+  E('a-box', { position: `${x} 15.9 3.02`, width: .7, height: 1.2, depth: .06, material: solid('#26333d', { roughness: .3, metalness: .4 }) }, ra);
+  const d = E('a-entity', { position: `${x} 0 2.3` }, ra);
+  gable(d, 17, 1.6, 1.4, false, '#4f7a6a');
+});
+// 軒先の小尖塔
+for (let x = -16; x <= 16; x += 2)
+  E('a-cone', { position: `${x} 14.8 3.6`, 'radius-bottom': .22, 'radius-top': .02, height: 1.6, 'segments-radial': 4, material: ston }, ra);
+
+// ---------- フラウエン教会 ----------
+const fk = E('a-entity', { position: '0 0 27', rotation: '0 180 0' });
+const stoneC = solid('#cfc2a8');
+const cop = solid('#6f9a8a', { metalness: .3, roughness: .5 });
+const goldC = solid('#d4a73a', { metalness: .85, roughness: .3 });
+const tileM = mat(T.roof, { repeat: '8 3' });
+
+// 身廊
+E('a-box', { position: '0 6 0', width: 12, height: 12, depth: 18, material: mat(T.brick, { repeat: '4 4' }), shadow: SH }, fk);
+
+// 急勾配の大屋根
+const RR = (12 + .8) / Math.sqrt(3), SY = .95;
+const roofW = E('a-entity', { position: '0 12 0', scale: `1 ${SY} 1` }, fk);
+E('a-entity', {
+  position: `0 ${RR / 2} 0`, rotation: '-90 0 0', shadow: SH,
+  geometry: { primitive: 'cylinder', radius: RR, height: 18.6, segmentsRadial: 3 }, material: tileM
+}, roofW);
+// 正面のレンガ破風
+E('a-triangle', {
+  position: '0 12 9.36', 'vertex-a': `-${RR * .87} 0 0`, 'vertex-b': `${RR * .87} 0 0`, 'vertex-c': `0 ${1.5 * RR * SY} 0`,
+  material: mat(T.brick, { repeat: '1 1', side: 'double' })
+}, fk);
+// 棟の小塔
+E('a-cylinder', { position: '0 23.2 -1', radius: .5, height: 1.6, 'segments-radial': 8, material: stoneC }, fk);
+E('a-cone', { position: '0 26 -1', 'radius-bottom': .75, 'radius-top': .04, height: 4, 'segments-radial': 8, material: cop, shadow: SH }, fk);
+
+// 後陣
+E('a-cylinder', { position: '0 6 -10.5', radius: 4.5, height: 12, 'segments-radial': 8, material: mat(T.brick, { repeat: '3 4' }), shadow: SH }, fk);
+E('a-cone', { position: '0 15 -10.5', 'radius-bottom': 5, 'radius-top': .1, height: 6, 'segments-radial': 8, material: tileM, shadow: SH }, fk);
+
+// 双塔
+[-1, 1].forEach(s => {
+  const x = s * 3.85, z = 6.85;
+  E('a-box', { position: `${x} 11 ${z}`, width: 4.5, height: 22, depth: 4.5, material: mat(T.brick, { repeat: '2 4' }), shadow: SH }, fk);
+  E('a-box', { position: `${x} 22.2 ${z}`, width: 5.1, height: .5, depth: 5.1, material: stoneC, shadow: SH }, fk);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dz]) =>
+    E('a-cone', { position: `${x + dx * 2.2} 23.3 ${z + dz * 2.2}`, 'radius-bottom': .3, 'radius-top': .02, height: 1.7, 'segments-radial': 4, material: stoneC }, fk));
+  // 鐘楼(八角形)
+  E('a-cylinder', { position: `${x} 25 ${z}`, rotation: '0 22.5 0', radius: 2.1, height: 5.5, 'segments-radial': 8, material: mat(T.fbel, { repeat: '8 1' }), shadow: SH }, fk);
+  E('a-cylinder', { position: `${x} 27.9 ${z}`, rotation: '0 22.5 0', radius: 2.4, height: .35, 'segments-radial': 8, material: stoneC }, fk);
+  // 玉ねぎ形ドーム(二段+ランタン)
+  E('a-sphere', { position: `${x} 29.6 ${z}`, radius: 2.5, scale: '1 1.1 1', material: cop, shadow: SH }, fk);
+  E('a-cylinder', { position: `${x} 32.6 ${z}`, radius: .5, height: 1.3, material: cop }, fk);
+  E('a-sphere', { position: `${x} 34.3 ${z}`, radius: 1.1, scale: '1 1.3 1', material: cop, shadow: SH }, fk);
+  E('a-cone', { position: `${x} 37.3 ${z}`, 'radius-bottom': .55, 'radius-top': .03, height: 3.6, material: cop }, fk);
+  E('a-sphere', { position: `${x} 39.2 ${z}`, radius: .3, material: goldC }, fk);
+  E('a-box', { position: `${x} 40.1 ${z}`, width: .08, height: 1.4, depth: .08, material: goldC }, fk);
+  E('a-box', { position: `${x} 40.3 ${z}`, width: .6, height: .08, depth: .08, material: goldC }, fk);
+  // 塔の細い窓(正面と外側)
+  [6, 16.5].forEach(y => {
+    E('a-plane', { position: `${x} ${y} 9.12`, width: 1.2, height: 3.6, material: mat(T.fwin) }, fk);
+    E('a-plane', { position: `${s * 6.12} ${y} ${z}`, rotation: `0 ${s * 90} 0`, width: 1.2, height: 3.6, material: mat(T.fwin) }, fk);
+  });
+});
+
+// 正面玄関と階段、上の大窓
+E('a-box', { position: '0 3.4 9.15', width: 3, height: 6.8, depth: .3, material: mat(T.portal), shadow: SH }, fk);
+E('a-box', { position: '0 .15 9.9', width: 3.6, height: .3, depth: 1.2, material: stoneC, shadow: SH }, fk);
+E('a-box', { position: '0 .45 9.5', width: 3.2, height: .3, depth: .8, material: stoneC, shadow: SH }, fk);
+E('a-plane', { position: '0 10 9.03', width: 2.4, height: 4.5, material: mat(T.fwin) }, fk);
+
+// 側面の尖頭窓と控え壁
+[-1, 1].forEach(s => {
+  [-7, -3.5, 0, 3.5].forEach(z =>
+    E('a-plane', { position: `${s * 6.03} 7.2 ${z}`, rotation: `0 ${s * 90} 0`, width: 1.7, height: 6.5, material: mat(T.fwin) }, fk));
+  [-8.6, -5.25, -1.75, 1.75].forEach(z => {
+    E('a-box', { position: `${s * 6.28} 6.2 ${z}`, width: .56, height: 12.4, depth: .7, material: stoneC, shadow: SH }, fk);
+    E('a-cone', { position: `${s * 6.28} 13.2 ${z}`, 'radius-bottom': .3, 'radius-top': .02, height: 1.6, 'segments-radial': 4, material: stoneC }, fk);
+  });
+});
+
+// ---------- 街並み ----------
+const wall = ['#e3d2b4', '#d9b99b', '#e6d9c0', '#d8c0a0', '#e0c6a8', '#cfd8c4', '#e8cfae'];
+const shutter = ['#3f6b52', '#7a2f2f', '#2f4a6b', '#4b3a2a'];
+function house(x, z, rotY, H) {
+  const g = E('a-entity', { position: `${x} 0 ${z}`, rotation: `0 ${rotY} 0` });
+  E('a-box', { position: `0 ${H / 2} 0`, width: 6.8, height: H, depth: 6, material: mat(houseTex(pick(wall), pick(shutter))), shadow: SH }, g);
+  gable(g, H, 6, 6.8, true);
+  E('a-box', { position: `1.6 ${H + 3} -.8`, width: .6, height: 2.2, depth: .6, material: solid('#8a5f4d'), shadow: SH }, g);
+  E('a-box', { position: '0 3.3 3.7', rotation: '-14 0 0', width: 5, height: .08, depth: 1.5, material: solid(pick(['#a63a3a', '#2f5d4a', '#c9a24a'])) }, g);
+}
+[-14, -7, 0, 7, 14].forEach(z => {
+  house(-22, z, 90, 8.5 + rnd() * 3);
+  house(22, z, -90, 8.5 + rnd() * 3);
+});
+house(-14, 29, 180, 10); house(14, 29, 180, 9);
+house(-30, -8, 90, 10); house(30, -8, -90, 9.5);
+
+// ---------- マリア柱 ----------
+const col = E('a-entity', { position: '0 0 -1' });
+const stone = solid('#cfc6b4');
+E('a-box', { position: '0 .25 0', width: 3.4, height: .5, depth: 3.4, material: stone, shadow: SH }, col);
+E('a-box', { position: '0 .8 0', width: 2.4, height: .6, depth: 2.4, material: stone, shadow: SH }, col);
+E('a-cylinder', { position: '0 4.3 0', radius: .28, height: 6.8, material: solid('#d9d0be'), shadow: SH }, col);
+E('a-cylinder', { position: '0 7.8 0', radius: .45, height: .35, material: stone }, col);
+E('a-cone', { position: '0 8.9 0', 'radius-bottom': .4, 'radius-top': .1, height: 1.8, material: solid('#d4a73a', { metalness: .85, roughness: .3 }), shadow: SH }, col);
+E('a-sphere', { position: '0 10 0', radius: .22, material: solid('#d4a73a', { metalness: .85, roughness: .3 }) }, col);
+
+// ---------- 噴水 ----------
+const fo = E('a-entity', { position: '-9 0 6' });
+E('a-cylinder', { position: '0 .4 0', radius: 2.3, height: .8, 'segments-radial': 16, material: stone, shadow: SH }, fo);
+E('a-cylinder', { position: '0 .7 0', radius: 2.05, height: .12, 'segments-radial': 16, material: solid('#5ba3b8', { roughness: .08, metalness: .4, opacity: .85, transparent: true }) }, fo);
+E('a-cylinder', { position: '0 1.3 0', radius: .22, height: 1.8, material: stone, shadow: SH }, fo);
+E('a-sphere', { position: '0 2.3 0', radius: .35, material: solid('#a8d4e0', { opacity: .7, transparent: true, roughness: .1 }) }, fo);
+
+// ---------- 街灯・木・人 ----------
+[[-7, -9], [7, -9], [-7, 9], [7, 9], [-15, 0], [15, 0]].forEach(([x, z]) => {
+  const l = E('a-entity', { position: `${x} 0 ${z}` });
+  E('a-cylinder', { position: '0 1.8 0', radius: .07, height: 3.6, material: solid('#2f3a37', { metalness: .6, roughness: .4 }), shadow: 'cast:true' }, l);
+  E('a-cylinder', { position: '0 3.8 0', radius: .25, height: .5, 'radius-top': .32, material: solid('#f7e8b0', { emissive: '#f2d27a', emissiveIntensity: .7 }) }, l);
+  E('a-cone', { position: '0 4.2 0', 'radius-bottom': .38, 'radius-top': .03, height: .3, material: solid('#2f3a37') }, l);
+});
+[[-16, -12], [16, -12], [-16, 14], [16, 14], [-17, 3], [17, 3]].forEach(([x, z]) => {
+  const t = E('a-entity', { position: `${x} 0 ${z}` });
+  E('a-cylinder', { position: '0 1.5 0', radius: .22, height: 3, material: solid('#6e5440'), shadow: 'cast:true' }, t);
+  [[0, 4.2, 0, 2], [-1, 3.6, .4, 1.4], [1, 3.7, -.3, 1.5], [0, 5.2, 0, 1.3]].forEach(([a, b, c, r]) =>
+    E('a-dodecahedron', { position: `${a} ${b} ${c}`, radius: r, material: solid(pick(['#5f8a5a', '#6e9a66', '#547f52']), { flatShading: true, roughness: 1 }), shadow: 'cast:true' }, t));
+});
+const clothes = ['#b5413b', '#2f5d8a', '#e0c24a', '#3f7a52', '#7a4a8a', '#ddd', '#2b2b2b', '#c9774a'];
+for (let i = 0; i < 26; i++) {
+  const x = -15 + rnd() * 30, z = -14 + rnd() * 26;
+  if (Math.hypot(x, z + 1) < 3.5 || Math.hypot(x + 9, z - 6) < 3) continue;
+  const dx = (rnd() - .5) * 14, dz = (rnd() - .5) * 8;
+  const p = E('a-entity', { position: `${x} 0 ${z}`, animation: `property:position;to:${x + dx} 0 ${z + dz};dur:${12000 + rnd() * 14000};dir:alternate;loop:true;easing:linear` });
+  const hh = .85 + rnd() * .2;
+  E('a-cylinder', { position: `0 ${hh / 2} 0`, radius: .2, height: hh, material: solid(pick(clothes)), shadow: 'cast:true' }, p);
+  E('a-sphere', { position: `0 ${hh + .14} 0`, radius: .14, material: solid(pick(['#e8c4a2', '#c99572', '#8a5c3f'])) }, p);
+}
+</script>
+</body>
+</html>
